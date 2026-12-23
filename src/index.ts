@@ -17,3 +17,6 @@ export {listDirectoryEntry} from "./listDirectoryEntery";
 export {getMetadata} from "./getMetadata";
 export {find} from "./find";
 export * from "./helpers";
+export * from "./const";
+export * from "./dataAccount";
+export * from "./initializeFeeDistributor";
