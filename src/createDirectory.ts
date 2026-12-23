@@ -1,8 +1,7 @@
-import { Transaction, TransactionInstruction, PublicKey } from '@solana/web3.js'
+import { Transaction, PublicKey } from '@solana/web3.js'
 import BN from 'bn.js'
-import { programId, TOKEN_PROGRAM_ID } from './const'
 import { sanitizePath } from './sanitizePath'
-import { getFeeDistributorPda, getAssociatedTokenAddressWithProgramIds, buildInstructionData } from './helpers'
+import { buildStorageTransaction } from './helpers'
 
 /**
  * Constructs a Solana transaction to create a new directory within a  file system.
@@ -21,7 +20,6 @@ export async function createDirectory (
   name: string,
   wallet: PublicKey
 ): Promise<Transaction> {
-  // Validate path: only letters, numbers, and /
   const combinedPath = path.endsWith('/') ? `${path}${name}` : `${path}/${name}`
   sanitizePath(combinedPath)
   const rest = Buffer.from(`${path}\0${name}`, 'utf-8')
@@ -33,48 +31,5 @@ export async function createDirectory (
     rest
   ])
 
-  const instructionData = buildInstructionData(innerData)
-  let feeDistributorPda = getFeeDistributorPda()
-  const payerAta = getAssociatedTokenAddressWithProgramIds(wallet)
-  const feeAta = getAssociatedTokenAddressWithProgramIds(feeDistributorPda.pda)
-
-  const instruction = new TransactionInstruction({
-    keys: [
-      {
-        pubkey: wallet,
-        isSigner: true,
-        isWritable: true
-      },
-      {
-        pubkey: feeDistributorPda.pda,
-        isSigner: false,
-        isWritable: true
-      },
-      {
-        pubkey: new PublicKey("11111111111111111111111111111111"),
-        isSigner: false,
-        isWritable: false
-      },
-      {
-        pubkey: payerAta.ata,
-        isSigner: false,
-        isWritable: true
-      },
-      {
-        pubkey: feeAta.ata,
-        isSigner: false,
-        isWritable: true
-      },
-      {
-        pubkey: TOKEN_PROGRAM_ID,
-        isSigner: false,
-        isWritable: false
-      }
-    ],
-    programId: new PublicKey(programId),
-    data: instructionData
-  })
-
-  const tx = new Transaction().add(instruction)
-  return tx
+  return buildStorageTransaction(innerData, wallet)
 }

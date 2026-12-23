@@ -1,12 +1,13 @@
-import { Transaction, TransactionInstruction, PublicKey } from '@solana/web3.js'
+import { Transaction, PublicKey } from '@solana/web3.js'
 import BN from 'bn.js'
-import { programId, TOKEN_PROGRAM_ID } from './const'
 import { sanitizePath } from './sanitizePath'
-import { getFeeDistributorPda, getAssociatedTokenAddressWithProgramIds, buildInstructionData } from './helpers'
+import { buildStorageTransaction } from './helpers'
 
 /**
  * Constructs a Solana transaction to perform a poke operation, which writes data
  * to a file at the specified path and byte position.
+ *
+ * Stage the chunk first with `writeDataChunk`, then pass the matching data PDA as `dataKey`.
  *
  * @param fsid - A stringified integer representing the file system ID where the file resides.
  * @param path - The path to the file to be written to.
@@ -26,9 +27,7 @@ export async function poke (
 ): Promise<Transaction> {
   sanitizePath(path)
 
-  // Encode the path as UTF-8
   const pathBuffer = Buffer.from(path, 'utf-8')
-  // Encode the path length as an 8-byte little-endian unsigned integer
   const pathLengthBuffer = Buffer.from(new BN(pathBuffer.length).toArray('le', 8))
 
   // inner_data: [4u8 (operation), fsid as u64 LE, position as u64 LE, pathLength as u64 LE, path]
@@ -40,48 +39,5 @@ export async function poke (
     pathBuffer
   ])
 
-  const instructionData = buildInstructionData(innerData)
-  let feeDistributorPda = getFeeDistributorPda()
-  const payerAta = getAssociatedTokenAddressWithProgramIds(wallet)
-  const feeAta = getAssociatedTokenAddressWithProgramIds(feeDistributorPda.pda)
-
-  const instruction = new TransactionInstruction({
-    keys: [
-      {
-        pubkey: wallet,
-        isSigner: true,
-        isWritable: true
-      },
-      {
-        pubkey: feeDistributorPda.pda,
-        isSigner: false,
-        isWritable: true
-      },
-      {
-        pubkey: dataKey,
-        isSigner: false,
-        isWritable: false
-      },
-      {
-        pubkey: payerAta.ata,
-        isSigner: false,
-        isWritable: true
-      },
-      {
-        pubkey: feeAta.ata,
-        isSigner: false,
-        isWritable: true
-      },
-      {
-        pubkey: TOKEN_PROGRAM_ID,
-        isSigner: false,
-        isWritable: false
-      }
-    ],
-    programId: new PublicKey(programId),
-    data: instructionData
-  })
-
-  const tx = new Transaction().add(instruction)
-  return tx
+  return buildStorageTransaction(innerData, wallet, dataKey)
 }
